@@ -125,6 +125,7 @@ Public endpoints:
 | `GET` | `/` | Dashboard UI |
 | `GET` | `/api/v1/dashboard?range=7d&zone=all` | Aggregated telemetry |
 | `GET` | `/api/v1/logs` | Sanitized controller logs |
+| `GET` | `/api/v1/server-logs` | Receiver diagnostics from `server-log.txt` alongside the database by default, configurable via `IRRIGATION_SERVER_LOG` |
 | `GET` | `/api/v1/parts-prices` | Cached best-effort EUR prices for guide parts |
 | `GET` | `/healthz` | Process and telemetry freshness check |
 

@@ -528,17 +528,56 @@ function render(data) {
   renderCharts(data);
 }
 
+function renderServerLogs(entries, zone) {
+  const container = $('#server-logs');
+  if (!entries?.length) {
+    const placeholder = document.createElement('div');
+    placeholder.className = 'log-placeholder';
+    placeholder.textContent = entries ? 'No server logs have been recorded yet.' : 'Server logs are temporarily unavailable.';
+    container.replaceChildren(placeholder);
+    return;
+  }
+  const formatter = new Intl.DateTimeFormat('en-GB', {
+    timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3,
+    hourCycle: 'h23', timeZoneName: 'short'
+  });
+  const rows = document.createDocumentFragment();
+  for (const entry of entries) {
+    const row = document.createElement('div');
+    row.className = 'log-line';
+    const time = document.createElement('time');
+    time.className = 'log-time';
+    time.dateTime = new Date(entry.timestamp_ms).toISOString();
+    time.textContent = formatter.format(entry.timestamp_ms);
+    const message = document.createElement('span');
+    message.className = 'log-message';
+    message.textContent = entry.message.replace(/^\[server\] /, '');
+    row.append(time, message);
+    rows.append(row);
+  }
+  const atBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 2;
+  container.replaceChildren(rows);
+  if (atBottom) container.scrollTop = container.scrollHeight;
+}
+
 async function load(force = false) {
   if (state.controller) state.controller.abort();
   state.controller = new AbortController();
   $('#refresh').disabled = true; $('#error').classList.add('hidden');
   try {
-    const [response, logResponse] = await Promise.all([
-      fetch(`/api/v1/dashboard?range=${encodeURIComponent(state.range)}&zone=${encodeURIComponent(state.zone)}`, { cache: force ? 'no-cache' : 'default', signal: state.controller.signal }),
-      fetch('/api/v1/logs', { cache: 'no-store', signal: state.controller.signal })
+    const signal = state.controller.signal;
+    const [response, logResponse, serverLogs] = await Promise.all([
+      fetch(`/api/v1/dashboard?range=${encodeURIComponent(state.range)}&zone=${encodeURIComponent(state.zone)}`, { cache: force ? 'no-cache' : 'default', signal }),
+      fetch('/api/v1/logs', { cache: 'no-store', signal }),
+      fetch('/api/v1/server-logs', { cache: 'no-store', signal })
+        .then(async (result) => result.ok ? (await result.json()).logs : null)
+        .catch(() => null)
     ]);
     if (!response.ok) throw new Error(response.status === 429 ? 'Too many refreshes. Please wait a moment.' : 'Telemetry is temporarily unavailable.');
     const dashboardData = await response.json();
+    if (signal.aborted) return;
+    renderServerLogs(serverLogs, dashboardData.timezone);
     if (logResponse.ok) {
       const logData = await logResponse.json();
       renderLogs(logData.logs, dashboardData.timezone);

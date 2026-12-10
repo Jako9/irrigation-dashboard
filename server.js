@@ -12,6 +12,7 @@ const HOST = process.env.DASHBOARD_HOST || '127.0.0.1';
 const PORT = Number(process.env.DASHBOARD_PORT || 8071);
 const DB_PATH = process.env.IRRIGATION_DB || '/mnt/usbdata/irrigation_data/irrigation.sqlite3';
 const LOG_PATH = process.env.IRRIGATION_LOG || path.join(path.dirname(DB_PATH), 'log.txt');
+const SERVER_LOG_PATH = process.env.IRRIGATION_SERVER_LOG || path.join(path.dirname(DB_PATH), 'server-log.txt');
 const MANAGEMENT_DIR = process.env.IRRIGATION_MANAGEMENT_DIR || path.join(path.dirname(DB_PATH), 'management');
 const COMMANDS_PATH = path.join(MANAGEMENT_DIR, 'commands.json');
 const RUNTIME_CONFIG_PATH = path.join(MANAGEMENT_DIR, 'config.json');
@@ -559,9 +560,9 @@ async function apiDashboard(req, res, url) {
   return json(res, 200, payload, { ETag: etag, 'Cache-Control': 'public, max-age=300, stale-while-revalidate=60' });
 }
 
-function apiLogs(res) {
+function apiLogs(res, filePath) {
   let contents = '';
-  try { contents = fs.readFileSync(LOG_PATH, 'utf8'); }
+  try { contents = fs.readFileSync(filePath, 'utf8'); }
   catch (error) { if (error.code !== 'ENOENT') throw error; }
   const logs = contents.split('\n').filter(Boolean).flatMap((line) => {
     try {
@@ -916,7 +917,8 @@ const server = http.createServer(async (req, res) => {
     }
     if (!['GET', 'HEAD'].includes(req.method)) return json(res, 405, { error: 'Method not allowed' }, { Allow: 'GET, HEAD', 'Cache-Control': 'no-store' });
     if (url.pathname === '/api/v1/dashboard') return await apiDashboard(req, res, url);
-    if (url.pathname === '/api/v1/logs') return apiLogs(res);
+    if (url.pathname === '/api/v1/logs') return apiLogs(res, LOG_PATH);
+    if (url.pathname === '/api/v1/server-logs') return apiLogs(res, SERVER_LOG_PATH);
     if (url.pathname === '/api/v1/parts-prices') return await apiPartsPrices(res);
     if (url.pathname === '/healthz') {
       const version = await latestVersion();
